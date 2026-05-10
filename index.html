@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Çalışkan Yapı Market - Bulut Destekli</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        :root { --ana: #1e293b; --vurgu: #f59e0b; --yesil: #10b981; --kirmizi: #ef4444; --bg: #f3f4f6; --beyaz: #ffffff; --uyari-bg: #fee2e2; --indigo: #4f46e5; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--ana); margin: 0; padding-bottom: 50px; }
+        .container { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+        .header { background: var(--ana); color: var(--beyaz); padding: 40px 20px; border-radius: 0 0 35px 35px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.15); margin-bottom: 30px; }
+        .header h2 { margin: 0; font-size: 32px; color: var(--vurgu); letter-spacing: 2px; }
+        .balance-container { display: flex; justify-content: center; gap: 20px; margin-top: 20px; flex-wrap: wrap; }
+        .balance-card { background: rgba(255,255,255,0.05); padding: 15px 25px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); min-width: 200px; }
+        .balance-card small { color: #cbd5e1; display: block; margin-bottom: 5px; font-size: 12px; }
+        .balance-card div { font-size: 24px; font-weight: bold; }
+        .nav { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 30px 0 15px 0; }
+        .nav button { padding: 18px 5px; border: none; border-radius: 18px; background: var(--beyaz); color: var(--ana); font-weight: bold; font-size: 13px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+        .grid-container { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 768px) { .grid-container { grid-template-columns: 1fr; } .nav { grid-template-columns: 1fr 1fr 1fr; } }
+        .card { background: var(--beyaz); padding: 30px; border-radius: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.04); margin-bottom: 20px; }
+        input, select { width: 100%; padding: 16px; margin: 10px 0; border-radius: 14px; border: 2px solid #e2e8f0; font-size: 16px; box-sizing: border-box; }
+        li { list-style: none; background: var(--beyaz); padding: 25px; margin-bottom: 20px; border-radius: 25px; border-left: 10px solid var(--ana); box-shadow: 0 5px 15px rgba(0,0,0,0.03); position: relative; }
+        .vade-gecmis { background-color: var(--uyari-bg); border-left-color: var(--kirmizi) !important; }
+        .tarih-kutusu { display: flex; justify-content: space-between; margin-bottom: 15px; font-size: 13px; font-weight: bold; color: #64748b; }
+        .btn-islem { background: var(--ana); color: white; font-weight: bold; padding: 18px; border: none; border-radius: 16px; cursor: pointer; width: 100%; font-size: 18px; }
+        .v-panel { display: none; margin-top: 15px; padding: 15px; background: #fffbeb; border-radius: 15px; border: 1px solid #fde68a; }
+        .sayfa { display: none; animation: fadeIn 0.4s ease; }
+        .alert-card { background: #fff5f5; border: 2px solid #fecaca; border-left: 8px solid #ef4444; border-radius: 20px; padding: 20px; margin-bottom: 25px; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .search-box { width: 100%; padding: 12px; margin-bottom: 20px; border-radius: 15px; border: 2px solid var(--vurgu); }
+        .loading-overlay { position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(255,255,255,0.8); display:flex; justify-content:center; align-items:center; z-index:9999; }
+    </style>
+</head>
+<body>
+
+<div id="loader" class="loading-overlay"><h3>🔄 Bulut Verileri Yükleniyor...</h3></div>
+
+<div class="container">
+    <div class="header">
+        <h2>🛠 ÇALIŞKAN YAPI MARKET</h2>
+        <div class="balance-container">
+            <div class="balance-card">
+                <small>TOPLAM TAHSİLAT</small>
+                <div id="tahsilat-ozet" style="color: var(--yesil);">0,00 ₺</div>
+            </div>
+            <div class="balance-card">
+                <small>TOPLAM ALACAK</small>
+                <div id="borc-ozet" style="color: var(--kirmizi);">0,00 ₺</div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="nav">
+        <button onclick="goster('ana')">➕ YENİ SATIŞ</button>
+        <button onclick="goster('liste')">👥 CARİ LİSTE</button>
+        <button onclick="goster('stok')">📦 STOK</button>
+        <button onclick="goster('rapor')">📊 AY RAPORU</button>
+        <button onclick="goster('biten')">📂 ARŞİV</button>
+    </div>
+
+    <div id="ana" class="sayfa" style="display:block;">
+        <div id="kritik-takip" class="alert-card" style="display:none;">
+            <h4 style="margin:0 0 15px 0; color:#b91c1c;">⚠️ Kritik Takip Paneli</h4>
+            <div id="kritik-liste" style="font-size:14px;"></div>
+        </div>
+        
+        <div class="grid-container">
+            <div class="card">
+                <h4>📝 Satış Kaydı</h4>
+                <input id="isim" placeholder="Müşteri Ad Soyad">
+                <input id="tel" placeholder="Telefon (5XX) XXX XX XX" maxlength="15">
+                <div id="sepet"></div>
+                <button onclick="satirEkle('sepet')" style="width:100%; border:2px dashed #aaa; padding:12px; border-radius:14px; background:none; cursor:pointer; margin-bottom:15px">+ Ürün Ekle</button>
+                <input id="borc-tutari" placeholder="Toplam Borç (₺)">
+            </div>
+            <div class="card">
+                <h4>🗓 Tarihler</h4>
+                <label>Alım Tarihi:</label><input id="alimT" type="date">
+                <label>Vade Tarihi:</label><input id="vadeT" type="date">
+                <button class="btn-islem" style="background:var(--yesil); margin-top:20px" onclick="kaydet()">KAYDI TAMAMLA</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="liste" class="sayfa">
+        <input type="text" id="cariAra" class="search-box" placeholder="Müşteri Ara..." onkeyup="liste()">
+        <ul id="listeAlan" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 20px; padding:0"></ul>
+    </div>
+
+    <div id="stok" class="sayfa">
+        <div class="grid-container">
+            <div class="card">
+                <h4>🏗 Stok Ekle</h4>
+                <input id="sAd" placeholder="Ürün Adı">
+                <input id="sMik" type="number" placeholder="Miktar">
+                <select id="sBir"><option value="ton">Ton</option><option value="kg">KG</option><option value="torba">Torba</option><option value="adet">Adet</option></select>
+                <button class="btn-islem" onclick="stokEkle()">STOĞA EKLE</button>
+            </div>
+            <div class="card"><ul id="stokAlan" style="padding:0"></ul></div>
+        </div>
+    </div>
+
+    <div id="rapor" class="sayfa">
+        <div class="card">
+            <h4>📊 Aylık Durum Analizi</h4>
+            <select id="raporAy" onchange="aylikRaporYaz()"></select>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:15px">
+                <div style="background:#ecfdf5; padding:15px; border-radius:15px; text-align:center;">
+                    <small>Tahsil Edilen</small>
+                    <div id="r-nakit" style="font-size:18px; font-weight:bold; color:var(--yesil)">0,00 ₺</div>
+                </div>
+                <div style="background:#fef2f2; padding:15px; border-radius:15px; text-align:center;">
+                    <small>Kalan Alacak</small>
+                    <div id="r-odenmeyen" style="font-size:18px; font-weight:bold; color:var(--kirmizi)">0,00 ₺</div>
+                </div>
+            </div>
+            <ul id="raporListe" style="padding:0; margin-top:20px"></ul>
+        </div>
+    </div>
+
+    <div id="biten" class="sayfa">
+        <ul id="bitenAlan" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 20px; padding:0"></ul>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+    // --- BURAYI KENDİ BİLGİLERİNLE DOLDUR ---
+    const firebaseConfig = {
+        apiKey: "SENIN_API_KEY",
+        authDomain: "caliskan-yapi.firebaseapp.com",
+        databaseURL: "https://caliskan-yapi-default-rtdb.firebaseio.com",
+        projectId: "caliskan-yapi",
+        storageBucket: "caliskan-yapi.appspot.com",
+        messagingSenderId: "...",
+        appId: "..."
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    // Global Değişkenler
+    window.kisiler = [];
+    window.stoklar = [];
+    window.arsiv = [];
+
+    // Verileri Buluttan Dinle
+    onValue(ref(db, 'veriler/'), (snapshot) => {
+        const data = snapshot.val();
+        if (data) {
+            window.kisiler = data.kisiler || [];
+            window.stoklar = data.stoklar || [];
+            window.arsiv = data.arsiv || [];
+        }
+        document.getElementById("loader").style.display = "none";
+        ozet();
+        anaSayfaTakip();
+        // Mevcut görünümü tazele
+        const aktif = document.querySelector('.sayfa[style*="display: block"]')?.id || 'ana';
+        goster(aktif);
+    });
+
+    // Buluta Kaydetme Fonksiyonu
+    window.vKaydet = function() {
+        set(ref(db, 'veriler/'), {
+            kisiler: window.kisiler,
+            stoklar: window.stoklar,
+            arsiv: window.arsiv
+        });
+    };
+</script>
+
+<script>
+// --- YARDIMCI FONKSİYONLAR ---
+function paraDuzenle(v) { return (parseFloat(v) || 0).toLocaleString('tr-TR', {minimumFractionDigits: 2}) + " ₺"; }
+function trTarih(t) { if(!t) return "-"; const [y, m, d] = String(t).split("-"); return d ? `${d}.${m}.${y}` : t; }
+function pCevir(s) { return parseFloat(String(s).replace(" ₺","").replace(/\./g, "").replace(",", ".")) || 0; }
+function ayBul(t) { if(!t) return "Bilinmeyen"; const d = new Date(t); const aylar = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]; return aylar[d.getMonth()] + " " + d.getFullYear(); }
+
+function paraMask(i) {
+    let v = i.value.replace(/\D/g, "");
+    v = (v / 100).toFixed(2).replace(".", ",");
+    v = v.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    i.value = v + " ₺";
+}
+
+// --- ANA MANTIK ---
+function goster(s) {
+    document.querySelectorAll('.sayfa').forEach(x => x.style.display='none');
+    document.getElementById(s).style.display='block';
+    if(s==='liste') liste(); 
+    if(s==='stok') stok(); 
+    if(s==='biten') biten();
+    if(s==='rapor') aylikRaporHazirla();
+}
+
+function satirEkle(alanId) {
+    let opts = window.stoklar.map(s => `<option value="${s.ad}">${s.ad}</option>`).join("");
+    document.getElementById(alanId).innerHTML += `
+    <div class="urun-satir" style="display:flex; gap:5px; margin-bottom:10px">
+        <select class="u-s" style="flex:2; margin:0"><option value="">Ürün...</option>${opts}</select>
+        <input class="u-m" type="number" placeholder="Mik." style="flex:1; margin:0">
+        <select class="u-b" style="flex:1; margin:0"><option value="kg">KG</option><option value="adet">Adet</option></select>
+    </div>`;
+}
+
+function kaydet() {
+    let isim=document.getElementById("isim").value, borc=pCevir(document.getElementById("borc-tutari").value), alimT=document.getElementById("alimT").value;
+    if(!isim || borc <= 0) return alert("Eksik bilgi!");
+    
+    let uIn=document.querySelectorAll("#sepet .u-s"), mIn=document.querySelectorAll("#sepet .u-m"), bIn=document.querySelectorAll("#sepet .u-b"), sep=[];
+    for(let i=0; i<uIn.length; i++) {
+        let ad=uIn[i].value, mik=parseFloat(mIn[i].value), bir=bIn[i].value;
+        if(ad && mik) {
+            let s=window.stoklar.find(x=>x.ad===ad);
+            if(s && s.miktar >= mik) { s.miktar -= mik; sep.push({ad, mik, bir}); }
+            else { alert(ad + " yetersiz!"); return; }
+        }
+    }
+    
+    window.kisiler.push({
+        isim, 
+        tel: document.getElementById("tel").value, 
+        borc, odenen:0, alim:alimT, 
+        vade: document.getElementById("vadeT").value, 
+        urunler:sep, odemeGecmisi:[], 
+        satisGecmisi: [{tarih: alimT, tutar: borc, urunler: [...sep]}]
+    });
+    
+    window.vKaydet();
+    alert("Kaydedildi!");
+    location.reload();
+}
+
+function liste() {
+    let alan=document.getElementById("listeAlan"); alan.innerHTML="";
+    let arama = document.getElementById("cariAra").value.toLowerCase();
+    
+    window.kisiler.forEach((k, i) => {
+        if(k.isim.toLowerCase().includes(arama)) {
+            alan.innerHTML += `<li>
+                <div class="tarih-kutusu"><span>📅 İlk Alım: ${trTarih(k.alim)}</span><span>⌛ Vade: ${trTarih(k.vade)}</span></div>
+                <div style="font-size:20px; font-weight:bold">${k.isim}</div>
+                <div style="color:var(--kirmizi); font-weight:bold; font-size:18px">Kalan: ${paraDuzenle(k.borc-k.odenen)}</div>
+                
+                <div style="display:flex; gap:10px; margin-top:15px">
+                    <input placeholder="Ödeme Gir" oninput="paraMask(this)" id="pay-${i}" style="margin:0">
+                    <button class="btn-islem" style="width:80px; padding:0" onclick="ode(${i})">ÖDE</button>
+                </div>
+                
+                <button onclick="satisPanAc(${i})" style="width:100%; margin-top:10px; padding:10px; border-radius:10px; border:1px solid #ddd; background:#f8fafc; cursor:pointer">➕ Borç Ekle</button>
+
+                <div id="s-pan-${i}" class="v-panel">
+                    <div id="ek-sepet-${i}"></div>
+                    <button onclick="satirEkle('ek-sepet-${i}')" style="width:100%; border:1px dashed #aaa; padding:8px; margin-bottom:10px">+ Ürün Satırı</button>
+                    <input id="ek-borc-${i}" placeholder="Eklenecek Tutar" oninput="paraMask(this)">
+                    <button class="btn-islem" style="font-size:14px; padding:10px" onclick="ekSatisKaydet(${i})">BORCA EKLE</button>
+                </div>
+            </li>`;
+        }
+    });
+}
+
+function satisPanAc(i) {
+    let p = document.getElementById(`s-pan-${i}`);
+    p.style.display = p.style.display === 'block' ? 'none' : 'block';
+}
+
+function ekSatisKaydet(i) {
+    let ekBorc = pCevir(document.getElementById(`ek-borc-${i}`).value);
+    if(ekBorc <= 0) return alert("Tutar girin!");
+    
+    window.kisiler[i].borc += ekBorc;
+    window.kisiler[i].satisGecmisi.push({ tarih: new Date().toISOString().split('T')[0], tutar: ekBorc, urunler: [] });
+    
+    window.vKaydet();
+    liste();
+    alert("Borç eklendi.");
+}
+
+function ode(i) {
+    let input = document.getElementById(`pay-${i}`);
+    let m = pCevir(input.value);
+    if(m <= 0) return;
+    
+    window.kisiler[i].odenen += m;
+    window.kisiler[i].odemeGecmisi.push({tarih: new Date().toISOString().split('T')[0], miktar: m});
+    
+    if(window.kisiler[i].odenen >= window.kisiler[i].borc - 0.1) {
+        window.kisiler[i].bitisT = new Date().toISOString().split('T')[0];
+        window.kisiler[i].kapaliAy = ayBul(window.kisiler[i].bitisT);
+        window.arsiv.push(window.kisiler[i]);
+        window.kisiler.splice(i,1);
+    }
+    
+    window.vKaydet();
+    liste();
+}
+
+function stok() {
+    let alan=document.getElementById("stokAlan"); alan.innerHTML="<h4>📦 Mevcut Stok</h4>";
+    window.stoklar.forEach((s,i) => {
+        alan.innerHTML += `<li><b>${s.ad}</b>: ${s.miktar} ${s.birim}</li>`;
+    });
+}
+
+function ozet() {
+    let t_t = 0, t_b = 0;
+    window.kisiler.forEach(k => { t_b += (k.borc - k.odenen); });
+    window.arsiv.forEach(a => { t_t += a.borc; });
+    document.getElementById("tahsilat-ozet").innerText = paraDuzenle(t_t);
+    document.getElementById("borc-ozet").innerText = paraDuzenle(t_b);
+}
+
+function biten() {
+    let alan=document.getElementById("bitenAlan"); alan.innerHTML="";
+    window.arsiv.slice().reverse().forEach(a => {
+        alan.innerHTML += `<li style="border-left-color:var(--yesil)">
+            <div style="font-size:18px; font-weight:bold">${a.isim}</div>
+            <div style="color:var(--yesil); font-weight:bold">Tahsil Edildi: ${paraDuzenle(a.borc)}</div>
+            <small>Kapanış: ${trTarih(a.bitisT)}</small>
+        </li>`;
+    });
+}
+
+function stokEkle() {
+    let ad=document.getElementById("sAd").value, mik=parseFloat(document.getElementById("sMik").value), bir=document.getElementById("sBir").value;
+    if(!ad || isNaN(mik)) return;
+    let v=window.stoklar.find(s=>s.ad.toLowerCase()===ad.toLowerCase());
+    if(v) v.miktar += mik; else window.stoklar.push({ad, miktar:mik, birim:bir});
+    window.vKaydet();
+    stok();
+}
+
+function anaSayfaTakip() {
+    let panel = document.getElementById("kritik-takip");
+    let bugun = new Date().setHours(0,0,0,0);
+    let kritikler = window.kisiler.filter(k => new Date(k.vade).getTime() <= (bugun + 259200000)); // 3 gün
+    panel.style.display = kritikler.length > 0 ? "block" : "none";
+    document.getElementById("kritik-liste").innerHTML = kritikler.map(k => `• ${k.isim} (${trTarih(k.vade)})`).join("<br>");
+}
+
+// Başlatma
+document.getElementById('borc-tutari').addEventListener('input', function(e){ paraMask(e.target); });
+document.getElementById('alimT').valueAsDate = new Date();
+</script>
+</body>
+</html>
